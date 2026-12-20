@@ -6,7 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -81,10 +81,10 @@ public class CollectAllClient implements ClientModInitializer {
     }
 
     private static void click(Minecraft mc, AbstractContainerMenu menu, int slot) {
-        mc.gameMode.handleInventoryMouseClick(menu.containerId, slot, 0, ClickType.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(menu.containerId, slot, 0, ContainerInput.PICKUP, mc.player);
     }
 
     private static void msg(Minecraft mc, String text) {
-        mc.player.displayClientMessage(Component.literal("[CollectAll] " + text), true);
+        mc.gui.setOverlayMessage(Component.literal("[CollectAll] " + text), false);
     }
 }
