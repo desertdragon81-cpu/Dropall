@@ -1,9 +1,9 @@
 package com.example.collectall;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -31,7 +31,6 @@ public class CollectAllClient implements ClientModInitializer {
 
     private static Screen currentScreen = null;
     private static boolean running = false;
-    private static boolean wasDown = false;
     private static int cooldown = 0;
 
     @Override
@@ -41,6 +40,13 @@ public class CollectAllClient implements ClientModInitializer {
             ScreenEvents.remove(screen).register(s -> {
                 if (currentScreen == s) currentScreen = null;
             });
+            ScreenKeyboardEvents.afterKeyPress(screen).register((s, keyEvent) -> {
+                if (keyEvent.key() == TOGGLE_KEY && isCollectScreen()) {
+                    running = !running;
+                    cooldown = 0;
+                    msg(client, running ? "Started" : "Stopped");
+                }
+            });
         });
         ClientTickEvents.END_CLIENT_TICK.register(CollectAllClient::tick);
     }
@@ -48,17 +54,8 @@ public class CollectAllClient implements ClientModInitializer {
     private static void tick(Minecraft mc) {
         if (mc.player == null || mc.gameMode == null) { running = false; return; }
 
-        boolean onScreen = isCollectScreen();
-        boolean down = onScreen && InputConstants.isKeyDown(mc.getWindow(), TOGGLE_KEY);
-        if (down && !wasDown) {
-            running = !running;
-            cooldown = 0;
-            msg(mc, running ? "Started" : "Stopped");
-        }
-        wasDown = down;
-
         if (!running) return;
-        if (!onScreen) { running = false; return; }
+        if (!isCollectScreen()) { running = false; return; }
         if (cooldown > 0) { cooldown--; return; }
 
         AbstractContainerMenu menu = mc.player.containerMenu;
@@ -93,6 +90,6 @@ public class CollectAllClient implements ClientModInitializer {
     }
 
     private static void msg(Minecraft mc, String text) {
-        mc.player.sendSystemMessage(Component.literal("[CollectAll] " + text));
+        if (mc.player != null) mc.player.sendSystemMessage(Component.literal("[CollectAll] " + text));
     }
 }
