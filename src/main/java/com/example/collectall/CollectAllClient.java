@@ -1,13 +1,15 @@
 package com.example.collectall;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Open Orders -> Collect Items and press J.
@@ -21,27 +23,33 @@ public class CollectAllClient implements ClientModInitializer {
     private static final int DROPPER_SLOT = 52;
     private static final int ARROW_SLOT = 53;
     private static final String TITLE_MATCH = "Collect Items";
-    private static final int TOGGLE_KEY = GLFW.GLFW_KEY_J;
+    private static final int TOGGLE_KEY = 74;      // 74 = J
 
     // ---- Timing in ticks (20 = 1 second). Raise if the server lags. ----
     private static final int DELAY_AFTER_DROP = 8;
     private static final int DELAY_AFTER_ARROW = 12;
 
+    private static Screen currentScreen = null;
     private static boolean running = false;
     private static boolean wasDown = false;
     private static int cooldown = 0;
 
     @Override
     public void onInitializeClient() {
+        ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            currentScreen = screen;
+            ScreenEvents.remove(screen).register(s -> {
+                if (currentScreen == s) currentScreen = null;
+            });
+        });
         ClientTickEvents.END_CLIENT_TICK.register(CollectAllClient::tick);
     }
 
     private static void tick(Minecraft mc) {
         if (mc.player == null || mc.gameMode == null) { running = false; return; }
 
-        boolean onScreen = isCollectScreen(mc);
-        boolean down = onScreen
-                && GLFW.glfwGetKey(mc.getWindow().handle(), TOGGLE_KEY) == GLFW.GLFW_PRESS;
+        boolean onScreen = isCollectScreen();
+        boolean down = onScreen && InputConstants.isKeyDown(mc.getWindow(), TOGGLE_KEY);
         if (down && !wasDown) {
             running = !running;
             cooldown = 0;
@@ -68,8 +76,8 @@ public class CollectAllClient implements ClientModInitializer {
         }
     }
 
-    private static boolean isCollectScreen(Minecraft mc) {
-        return mc.screen instanceof AbstractContainerScreen<?> s
+    private static boolean isCollectScreen() {
+        return currentScreen instanceof AbstractContainerScreen<?> s
                 && s.getTitle().getString().contains(TITLE_MATCH);
     }
 
@@ -85,6 +93,6 @@ public class CollectAllClient implements ClientModInitializer {
     }
 
     private static void msg(Minecraft mc, String text) {
-        mc.gui.setOverlayMessage(Component.literal("[CollectAll] " + text), false);
+        mc.player.sendSystemMessage(Component.literal("[CollectAll] " + text));
     }
 }
